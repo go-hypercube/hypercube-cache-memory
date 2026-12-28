@@ -16,6 +16,11 @@ import (
 func TestMemoryCache_Get(t *testing.T) {
 	ctx := context.Background()
 	c := New()
+	t.Cleanup(func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		require.NoError(t, c.Shutdown(shutdownCtx))
+	})
 
 	t.Run("returns not found for missing key", func(t *testing.T) {
 		value, err := c.Get(ctx, "missing")
@@ -51,6 +56,11 @@ func TestMemoryCache_Get(t *testing.T) {
 func TestMemoryCache_Set(t *testing.T) {
 	ctx := context.Background()
 	c := New()
+	t.Cleanup(func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		require.NoError(t, c.Shutdown(shutdownCtx))
+	})
 
 	t.Run("stores value without expiration", func(t *testing.T) {
 		require.NoError(t, c.Set(ctx, "key", "value", 0))
@@ -108,6 +118,11 @@ func TestMemoryCache_Set(t *testing.T) {
 func TestMemoryCache_Delete(t *testing.T) {
 	ctx := context.Background()
 	c := New()
+	t.Cleanup(func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		require.NoError(t, c.Shutdown(shutdownCtx))
+	})
 
 	t.Run("deletes existing key", func(t *testing.T) {
 		require.NoError(t, c.Set(ctx, "key", "value", 0))
@@ -142,6 +157,11 @@ func TestMemoryCache_Delete(t *testing.T) {
 func TestMemoryCache_Has(t *testing.T) {
 	ctx := context.Background()
 	c := New()
+	t.Cleanup(func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		require.NoError(t, c.Shutdown(shutdownCtx))
+	})
 
 	t.Run("returns false for missing key", func(t *testing.T) {
 		exists, err := c.Has(ctx, "missing")
@@ -184,6 +204,11 @@ func TestMemoryCache_Has(t *testing.T) {
 func TestMemoryCache_Increment(t *testing.T) {
 	ctx := context.Background()
 	c := New()
+	t.Cleanup(func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		require.NoError(t, c.Shutdown(shutdownCtx))
+	})
 
 	t.Run("creates missing key from zero", func(t *testing.T) {
 		result, err := c.Increment(ctx, "counter", 5)
@@ -264,6 +289,11 @@ func TestMemoryCache_Increment(t *testing.T) {
 func TestMemoryCache_Expire(t *testing.T) {
 	ctx := context.Background()
 	c := New()
+	t.Cleanup(func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		require.NoError(t, c.Shutdown(shutdownCtx))
+	})
 
 	t.Run("rejects negative ttl", func(t *testing.T) {
 		require.NoError(t, c.Set(ctx, "key", "value", 0))
@@ -331,6 +361,11 @@ func TestMemoryCache_Expire(t *testing.T) {
 func TestMemoryCache_ConcurrentAccess(t *testing.T) {
 	ctx := context.Background()
 	c := New()
+	t.Cleanup(func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		require.NoError(t, c.Shutdown(shutdownCtx))
+	})
 
 	const (
 		goroutines     = 100
