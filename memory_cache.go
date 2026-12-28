@@ -19,22 +19,65 @@ func (e entry) expired() bool {
 }
 
 // Cache is an in-process cache safe for concurrent use. Construct it with New.
+// Its owner must call Shutdown to release the background expiration janitor.
+// A Cache must not be copied after construction.
 type Cache struct {
+	// mutex protects items.
 	mutex sync.RWMutex
+	// items holds cached values and their expiration times.
 	items map[string]entry
+	// stop requests janitor termination when closed by Shutdown.
+	stop chan struct{}
+	// done is closed by the janitor after releasing its ticker.
+	done chan struct{}
+	// stopOnce ensures concurrent shutdown calls close stop exactly once.
+	stopOnce sync.Once
 }
 
 var _ cache.Cache = (*Cache)(nil)
 
 // New creates an in-memory cache and starts its expiration janitor.
+// The caller owns the cache and must call Shutdown when the janitor is no longer needed.
 func New() *Cache {
-	c := &Cache{items: make(map[string]entry)}
+	c := &Cache{
+		items: make(map[string]entry),
+		stop:  make(chan struct{}),
+		done:  make(chan struct{}),
+	}
 	go c.runJanitor(time.Minute)
 	return c
 }
 
+// Shutdown requests janitor termination exactly once and waits for it to exit.
+// Concurrent and repeated calls are safe. Even a canceled context requests shutdown;
+// its error is returned, and a later call can wait for completion independently.
+// Shutdown does not clear entries or disable cache operations. Reads still check
+// expiration, but expired entries are no longer swept after the janitor exits.
+func (c *Cache) Shutdown(ctx context.Context) error {
+	c.stopOnce.Do(func() { close(c.stop) })
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	select {
+	case <-c.done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// runJanitor owns its ticker and closes done on exit. New starts it once;
+// Shutdown closes stop to request termination.
 func (c *Cache) runJanitor(interval time.Duration) {
-	for range time.Tick(interval) {
+	defer close(c.done)
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-c.stop:
+			return
+		case <-ticker.C:
+		}
 		c.mutex.Lock()
 		for key, e := range c.items {
 			if e.expired() {

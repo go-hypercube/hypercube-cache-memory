@@ -18,6 +18,35 @@ cache := memorycache.New()
 app := hypercube.New(cfg, db, cache)
 ```
 
+The owner of each cache must call `Shutdown` when its background janitor is no
+longer needed. For example, bound the wait when the application exits:
+
+```go
+import (
+    "context"
+    "log"
+    "time"
+
+    memorycache "github.com/go-hypercube/hypercube-cache-memory"
+)
+
+c := memorycache.New()
+defer func() {
+    ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+    defer cancel()
+    if err := c.Shutdown(ctx); err != nil {
+        log.Printf("memory cache shutdown: %v", err)
+    }
+}()
+```
+
+`Shutdown` is safe to call concurrently or repeatedly. It requests termination
+even if the caller's context is already canceled. If the wait returns a context
+error, another call can still wait for completion with a fresh context.
+Shutdown stops the janitor without clearing entries or disabling cache operations;
+reads still check expiration, but expired entries are no longer swept. This method
+is provided by the concrete `*memorycache.Cache` type.
+
 ## Notes
 
 - `New()` returns `*memorycache.Cache`, which implements `cache.Cache`.
