@@ -26,6 +26,10 @@ type Cache struct {
 	mutex sync.RWMutex
 	// items holds cached values and their expiration times.
 	items map[string]entry
+	// locks stores ownership separately from ordinary cache values.
+	locks map[string]lockEntry
+	// now is fixed at construction and supplies the lock clock.
+	now func() time.Time
 	// stop requests janitor termination when closed by Shutdown.
 	stop chan struct{}
 	// done is closed by the janitor after releasing its ticker.
@@ -39,8 +43,15 @@ var _ cache.Cache = (*Cache)(nil)
 // New creates an in-memory cache and starts its expiration janitor.
 // The caller owns the cache and must call Shutdown when the janitor is no longer needed.
 func New() *Cache {
+	return newWithClock(time.Now)
+}
+
+// newWithClock initializes the clock before starting the owned janitor.
+func newWithClock(now func() time.Time) *Cache {
 	c := &Cache{
 		items: make(map[string]entry),
+		locks: make(map[string]lockEntry),
+		now:   now,
 		stop:  make(chan struct{}),
 		done:  make(chan struct{}),
 	}
@@ -82,6 +93,11 @@ func (c *Cache) runJanitor(interval time.Duration) {
 		for key, e := range c.items {
 			if e.expired() {
 				delete(c.items, key)
+			}
+		}
+		for key, e := range c.locks {
+			if !c.now().Before(e.expiresAt) {
+				delete(c.locks, key)
 			}
 		}
 		c.mutex.Unlock()

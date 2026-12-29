@@ -72,3 +72,20 @@ This package needs no backend services.
 
 Local CI compatibility: run `make ci-check` before pushing changes. See
 [local CI checks](docs/local-ci.md) for prerequisites, full tests, and logs.
+
+## Atomic cache locks
+
+`store.Lock(ctx, key, ttl)` attempts immediate ownership and returns
+`cache.ErrLockHeld` on contention. Names must be nonempty and TTLs at least 1ms.
+Call `Renew` explicitly at safe checkpoints; stop protected work on errors.
+`Release` and `Renew` require the same live owner, so expired handles cannot
+modify replacements. Repeated confirmed release is harmless. Release in a defer
+with a fresh bounded context, including after cancellation or panic.
+
+Locks are separate from ordinary cache values. Include deployment scope in lock
+names when sharing storage. Memory coordinates only one cache instance; shared
+backends coordinate independent clients and processes. Operations start no
+background goroutines and retain caller ownership of existing clients or DBs.
+Expiry recovers from crashes but cannot forcibly stop code. Eviction, restart,
+or failover can lose cache ownership; durable effect deduplication needs separate
+transactional or idempotency safeguards. Queue delivery leases remain independent.
