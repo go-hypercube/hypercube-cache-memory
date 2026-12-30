@@ -70,8 +70,6 @@ make lint
 
 This package needs no backend services.
 
-Local CI compatibility: run `make ci-check` before pushing changes. See
-[local CI checks](docs/local-ci.md) for prerequisites, full tests, and logs.
 
 ## Atomic cache locks
 
